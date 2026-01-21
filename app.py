@@ -2,32 +2,29 @@ import streamlit as st
 import warnings
 warnings.filterwarnings("ignore")
 
-# -------- LangChain imports (NEW correct paths) --------
+# -------- LangChain imports --------
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import CharacterTextSplitter
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.prompts import PromptTemplate
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_community.llms import HuggingFacePipeline
 
-# -------- Transformers (local LLM) --------
-from transformers import pipeline
+# -------- Ollama LLM Loader --------
+from langchain_ollama import ChatOllama
 
 # --- Page Setup ---
-st.set_page_config(page_title="Ask Your Notes 📚", layout="wide")
-st.title("📚 Ask Your Notes (Offline RAG)")
+st.set_page_config(page_title="Ask My Notes 📚", layout="wide")
+st.title("📚 Ask My Notes (RAG - LLaMA 3 via Ollama)")
 
-# --- Load LOCAL LLM (FLAN-T5) ---
+# --- Load LLaMA 3 from Ollama ---
 @st.cache_resource
-def load_local_llm():
-    generator = pipeline(
-        "text2text-generation",
-        model="google/flan-t5-base",
-        max_new_tokens=512
+def load_ollama_llm(model_name="llama3"):
+    return ChatOllama(
+        model=model_name,
+        temperature=0
     )
-    return HuggingFacePipeline(pipeline=generator)
 
-llm = load_local_llm()
+llm = load_ollama_llm("llama3")
 
 # --- File Upload ---
 uploaded_file = st.file_uploader("Upload a PDF file", type=["pdf"])
@@ -71,13 +68,13 @@ if uploaded_file:
 
     # RAG function
     def ask_rag(question):
-        docs = retriever.invoke(question)  
+        docs = retriever.invoke(question)
         context = "\n".join([d.page_content for d in docs])
         final_prompt = prompt.format(context=context, question=question)
-        return llm.invoke(final_prompt)
+        response = llm.invoke(final_prompt)
+        return response.content if hasattr(response, "content") else str(response)
 
-
-    st.success(" PDF processed successfully!")
+    st.success("✅ PDF processed successfully!")
 
     # --- Generate Summary ---
     if st.button("📝 Generate Summary"):
